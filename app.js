@@ -227,7 +227,7 @@ async function say(text,rate=1,button=null,{inContext=false}={}){
  button?.setAttribute('aria-busy','true');button?.classList.add('audio-loading');
  audioNote(button,'Preparing natural English audio…');
  try{
-  const blob=await speechClip(text);if(id!==playbackId)return;
+  const blob=speechClipCache.get(text)??await speechClip(text);if(id!==playbackId)return;
   const url=URL.createObjectURL(blob);currentAudioUrl=url;
   const audio=new Audio(url);currentAudio=audio;audio.playbackRate=rate;audio.preservesPitch=true;
   audio.onerror=()=>{if(id===playbackId)audioNote(button,'This recording could not play. Please try again.',true);};
