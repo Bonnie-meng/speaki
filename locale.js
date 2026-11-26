@@ -155,6 +155,9 @@
   'Close account':'关闭账号窗口','Close dialog':'关闭窗口','Account':'账号','Main navigation':'主导航'
  }))labels.set(key,value);
  labels.set('This reply could not play. Read the transcript or keep talking.','这条回复没能播放。你可以看文字记录，或继续说话。');
+ labels.set('American recording unavailable. Listen in Cambridge Dictionary.','暂未找到美式录音，可到剑桥词典试听。');
+ labels.set('American dictionary recording','美式词典录音');
+ labels.set('Cambridge Dictionary ↗','剑桥词典 ↗');
  let language='en';
  try { language=localStorage.getItem('speaki-ui-language')==='zh'?'zh':'en'; } catch {}
  const originals=new WeakMap();

@@ -220,19 +220,39 @@ async function speechClip(text){
   speechClipCache.set(text,blob);return blob;
  })();speechJobs.set(text,job);try{return await job;}finally{if(speechJobs.get(text)===job)speechJobs.delete(text);}
 }
-async function say(text,rate=1,button=null,{inContext=false}={}){
+async function wordRecording(word,key){
+ const response=await fetch('/api/pronunciation/audio?word='+encodeURIComponent(word),{signal:AbortSignal.timeout(14000)});
+ if(!response.ok||!response.headers.get('content-type')?.startsWith('audio/'))return null;
+ const blob=await response.blob();
+ if(!blob.size)return null;
+ blob.dictionary=true;
+ if(speechClipCache.size>=60)speechClipCache.delete(speechClipCache.keys().next().value);
+ speechClipCache.set(key,blob);
+ return blob;
+}
+async function say(text,rate=1,button=null,{inContext=false,dictionary=false}={}){
  if(!text?.trim())return;
  listeningPlayer.pause();
  stopAudio();const id=playbackId;
  button?.setAttribute('aria-busy','true');button?.classList.add('audio-loading');
  audioNote(button,'Preparing natural English audio…');
  try{
-  const blob=speechClipCache.get(text)??await speechClip(text);if(id!==playbackId)return;
+  const key='dictionary:'+text.toLowerCase();
+  let blob=speechClipCache.get(dictionary?key:text);
+  if(!blob&&dictionary)blob=await wordRecording(text.toLowerCase(),key).catch(()=>null);
+  if(id!==playbackId)return;
+  if(!blob&&dictionary){
+   audioNote(button,'American recording unavailable. Listen in Cambridge Dictionary.',true);
+   const note=(button?.closest('dialog')||button?.closest('section')||button?.parentElement)?.querySelector('.pronunciation-source');
+   if(note){const link=document.createElement('a');link.href='https://dictionary.cambridge.org/us/search/english/direct/?q='+encodeURIComponent(text);link.target='_blank';link.rel='noopener noreferrer';link.textContent='Cambridge Dictionary ↗';note.append(' ',link);}
+   return;
+  }
+  blob??=await speechClip(text);if(id!==playbackId)return;
   const url=URL.createObjectURL(blob);currentAudioUrl=url;
   const audio=new Audio(url);currentAudio=audio;audio.playbackRate=rate;audio.preservesPitch=true;
   audio.onerror=()=>{if(id===playbackId)audioNote(button,'This recording could not play. Please try again.',true);};
   await audio.play();if(id!==playbackId){audio.pause();return;}
-  audioNote(button,`AI-generated English voice · ${blob.voice||'English AI voice'}${inContext?' · This word is played in its example sentence.':''}`);
+  audioNote(button,blob.dictionary?'American dictionary recording':`AI-generated English voice · ${blob.voice||'English AI voice'}${inContext?' · This word is played in its example sentence.':''}`);
  }catch(error){
   if(id!==playbackId)return;
   const message=error.name==='TimeoutError'?'The voice service took too long. Please try again.':error.name==='NotAllowedError'?'The audio is ready. Tap the speaker again to play.':error.message;
@@ -241,9 +261,10 @@ async function say(text,rate=1,button=null,{inContext=false}={}){
 }
 function sayWord(word,button){
  const entry=typeof word==='string'?{word}:word;
- if(contextWords.has(entry.word.toLowerCase())&&!entry.example){audioNote(button,'This word has more than one pronunciation. Add an example sentence first so you can hear the intended meaning.',true);return;}
- const inContext=(entry.inContext||contextWords.has(entry.word.toLowerCase())||['determiner','preposition','conjunction','modal auxiliary','infinitive-to','be-verb','do-verb','have-verb'].includes(entry.pos))&&Boolean(entry.example);
- return say(inContext?entry.example:entry.word,1,button,{inContext});
+ const spelling=entry.word.trim().replace(/’/g,"'");
+ if((entry.inContext||contextWords.has(spelling.toLowerCase()))&&!entry.example){audioNote(button,'This word has more than one pronunciation. Add an example sentence first so you can hear the intended meaning.',true);return;}
+ const inContext=(entry.inContext||contextWords.has(spelling.toLowerCase())||['determiner','preposition','conjunction','modal auxiliary','infinitive-to','be-verb','do-verb','have-verb'].includes(entry.pos))&&Boolean(entry.example);
+ return say(inContext?entry.example:spelling,1,button,{inContext,dictionary:!inContext&&/^[a-z]+(?:[-'][a-z]+)*$/i.test(spelling)});
 }
 
 document.addEventListener('click',e=>{const b=e.target.closest('button,[data-word]');if(!b)return;
