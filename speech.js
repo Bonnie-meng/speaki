@@ -8,11 +8,13 @@
   // Do not fall back to the first arbitrary voice or to the browser default.
   return null;
  }
- function selectRecording(entries){
+ function selectRecording(entries,ipa=''){
+  const normalize=value=>String(value||'').replace(/[\s/\[\]ˈˌː.]/g,'').replace(/ɹ/g,'r');
+  const target=normalize(ipa);
   if(!Array.isArray(entries))return null;
   for(const entry of entries){
    for(const phonetic of entry.phonetics||[]){
-    if(typeof phonetic.audio!=='string')continue;
+    if(typeof phonetic.audio!=='string'||(target&&normalize(phonetic.text)!==target))continue;
     let url;try{url=new URL(phonetic.audio);}catch{continue;}
     if(url.protocol!=='https:'||url.hostname!=='api.dictionaryapi.dev'||!url.pathname.startsWith('/media/pronunciations/en/'))continue;
     if(!/(?:-us(?:\.|-)|en-us-)/i.test(url.pathname))continue;

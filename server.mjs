@@ -76,12 +76,12 @@ export async function generateCard({word,source,level,partOfSpeech},{env=process
 
 const publicFiles={'/locale.js':['locale.js','text/javascript; charset=utf-8'],'/doubao-call.js':['doubao-call.js','text/javascript; charset=utf-8'],'/library-progress.js':['library-progress.js','text/javascript; charset=utf-8'],'/word-library.js':['word-library.js','text/javascript; charset=utf-8'],'/select-controls.js':['select-controls.js','text/javascript; charset=utf-8'],'/assets/brand/speaki-mark.svg':['assets/brand/speaki-mark.svg','image/svg+xml'],'/assets/listening/elllo-clothes.mp3':['assets/listening/elllo-clothes.mp3','audio/mpeg'],'/assets/listening/elllo-ice-rink.mp3':['assets/listening/elllo-ice-rink.mp3','audio/mpeg'],'/assets/listening/elllo-new-bike.mp3':['assets/listening/elllo-new-bike.mp3','audio/mpeg'],'/assets/listening/elllo-kangaroo-road.mp3':['assets/listening/elllo-kangaroo-road.mp3','audio/mpeg'],'/assets/listening/elllo-going-to-canada.mp3':['assets/listening/elllo-going-to-canada.mp3','audio/mpeg'],'/assets/listening/elllo-beads-business.mp3':['assets/listening/elllo-beads-business.mp3','audio/mpeg'],'/assets/listening/elllo-canada-intro.mp3':['assets/listening/elllo-canada-intro.mp3','audio/mpeg'],'/assets/listening/elllo-new-restaurant.mp3':['assets/listening/elllo-new-restaurant.mp3','audio/mpeg'],'/listening-recordings.js':['listening-recordings.js','text/javascript; charset=utf-8'],'/assets/listening/voa-bottom-line.m4a':['assets/listening/voa-bottom-line.m4a','audio/mp4'],'/assets/listening/voa-on-the-ball.m4a':['assets/listening/voa-on-the-ball.m4a','audio/mp4'],'/':['index.html','text/html; charset=utf-8'],'/index.html':['index.html','text/html; charset=utf-8'],'/app.js':['app.js','text/javascript; charset=utf-8'],'/speech.js':['speech.js','text/javascript; charset=utf-8'],'/voice-call.js':['voice-call.js','text/javascript; charset=utf-8'],'/voice-utils.js':['voice-utils.js','text/javascript; charset=utf-8'],'/pcm-recorder.js':['pcm-recorder.js','text/javascript; charset=utf-8'],'/listening.js':['listening.js','text/javascript; charset=utf-8'],'/listening-library.js':['listening-library.js','text/javascript; charset=utf-8'],'/styles.css':['styles.css','text/css; charset=utf-8'],'/learning-state.js':['learning-state.js','text/javascript; charset=utf-8'],'/account.js':['account.js','text/javascript; charset=utf-8']};
 const pronunciationCache=new Map();
-export async function lookupPronunciation(word){
- const key=word.toLowerCase();const existing=pronunciationCache.get(key);
+export async function lookupPronunciation(word,ipa=''){
+ const spelling=word.toLowerCase(),key=JSON.stringify([spelling,ipa]);const existing=pronunciationCache.get(key);
  if(existing&&existing.expires>Date.now())return existing;
- const response=await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(key),{signal:AbortSignal.timeout(5000)});
+ const response=await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(spelling),{signal:AbortSignal.timeout(5000)});
  if(!response.ok)return null;
- const recording=globalThis.DaylightSpeech.selectRecording(await response.json());if(!recording)return null;
+ const recording=globalThis.DaylightSpeech.selectRecording(await response.json(),ipa);if(!recording)return null;
  const entry={...recording,expires:Date.now()+30*60*1000,audio:null};
  if(pronunciationCache.size>=100)pronunciationCache.delete(pronunciationCache.keys().next().value);
  pronunciationCache.set(key,entry);return entry;
@@ -171,8 +171,9 @@ export function createAppServer({accountStore,resolveUser,accountOptions,generat
    if(req.method==='GET'&&['/api/pronunciation','/api/pronunciation/audio'].includes(url.pathname)){
     const word=url.searchParams.get('word')||'';
     if(word.length>100||!/^[a-zA-Z]+(?:[-'][a-zA-Z]+)*$/.test(word))return json(400,{error:'Enter a single English word.'});
-    const recording=await pronunciation(word);if(!recording)return json(404,{error:'No American recording available.'});
-    if(url.pathname==='/api/pronunciation')return json(200,{recording:{url:'/api/pronunciation/audio?word='+encodeURIComponent(word.toLowerCase()),source:recording.source,license:recording.license}});
+    const ipa=url.searchParams.get('ipa')||'';if(ipa.length>100)return json(400,{error:'Invalid pronunciation.'});
+    const recording=await pronunciation(word,ipa);if(!recording)return json(404,{error:'No American recording available.'});
+    if(url.pathname==='/api/pronunciation')return json(200,{recording:{url:'/api/pronunciation/audio?word='+encodeURIComponent(word.toLowerCase())+(ipa?'&ipa='+encodeURIComponent(ipa):''),source:recording.source,license:recording.license}});
     const clip=await audio(recording);res.writeHead(200,{'Content-Type':clip.type,'Content-Length':clip.bytes.length});return res.end(clip.bytes);
    }
    if(url.pathname==='/api/enrich'&&req.method==='POST'){

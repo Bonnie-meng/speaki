@@ -3,7 +3,8 @@ const endpoint='https://api.deepseek.com/v1/tools/tts';
 const maxBytes=6*1024*1024;
 export function validateSpeechRequest(input){
  if(!input||typeof input.text!=='string'||!input.text.trim()||input.text.length>1500)throw Object.assign(new Error('Enter up to 1,500 characters to read aloud.'),{status:400});
- return {text:input.text.trim()};
+ const ipa=typeof input.ipa==='string'&&/^[\p{L}\p{M} /ˈˌː.]{1,80}$/u.test(input.ipa)?input.ipa:'';
+ return {text:input.text.trim(),...(ipa?{ipa}:{})};
 }
 export function validateWav(bytes){
  if(bytes.length<44||bytes.length>maxBytes||bytes.toString('ascii',0,4)!=='RIFF'||bytes.toString('ascii',8,12)!=='WAVE')throw Object.assign(new Error('The voice service returned incomplete audio. Please try again.'),{status:502});
@@ -12,8 +13,8 @@ export function validateWav(bytes){
  return bytes;
 }
 export async function synthesizeSpeech(input,{env=process.env,fetchImpl=fetch}={}){
- const {text}=validateSpeechRequest(input);
- if(env.DOUBAO_REALTIME_API_KEY?.trim())return synthesizeDoubao(text,{env});
+ const {text,ipa}=validateSpeechRequest(input);
+ if(env.DOUBAO_REALTIME_API_KEY?.trim())return synthesizeDoubao(text,{env,ipa});
  if(!env.DEEPSEEK_API_KEY)throw Object.assign(new Error('Natural speech needs a DeepSeek API connection. Your vocabulary is unchanged.'),{status:503});
  const response=await fetchImpl(endpoint,{method:'POST',signal:AbortSignal.timeout(45000),headers:{Authorization:`Bearer ${env.DEEPSEEK_API_KEY}`,'Content-Type':'application/json'},body:JSON.stringify({text,voice_id:'stella',format:'wav',filter_markdown:false})});
  if(!response.ok){const messages={401:'The voice service could not sign in. Check the DeepSeek API key.',402:'The DeepSeek account has insufficient API balance for speech.',429:'The voice service is busy. Please try again shortly.'};throw Object.assign(new Error(messages[response.status]||'Natural speech is unavailable right now. Please try again; no system voice will be substituted.'),{status:502});}
@@ -25,7 +26,7 @@ export async function synthesizeSpeech(input,{env=process.env,fetchImpl=fetch}={
 export function createSpeechCache({generate=synthesizeSpeech,maxEntries=100,maxTotalBytes=32*1024*1024}={}){
  const cache=new Map(),pending=new Map();let totalBytes=0;
  return async input=>{
-  const request=validateSpeechRequest(input),key=request.text;
+  const request=validateSpeechRequest(input),key=JSON.stringify([request.text,request.ipa]);
   if(cache.has(key)){const clip=cache.get(key);cache.delete(key);cache.set(key,clip);return clip;}
   if(pending.has(key))return pending.get(key);
   if(pending.size>=3)throw Object.assign(new Error('A few recordings are loading. Please try again in a moment.'),{status:429});

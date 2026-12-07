@@ -1,4 +1,4 @@
-const contextWords=new Set(['record','present','permit','object','conduct','produce','project','refuse','subject','content','contract','desert','minute','live','lead','read','wind','tear','close','use','bass','bow','wound']);
+const contextWords=new Set(['record','present','permit','object','conduct','produce','project','refuse','subject','content','contract','desert','minute','live','lives','lead','read','wind','tear','close','use','bass','bow','wound']);
 const speakerIcon='<svg class="speaker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>';
 const dateKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 const seed = [
@@ -59,7 +59,12 @@ function activity(){return state.activity[dateKey()] ||= {reviews:0,practices:0}
 function dueWords(){return state.words.filter(w=>w.status!=='pending'&&w.due<=dateKey());}
 function categoryClass(c){return c==='Product & Work'?'work':c==='IELTS'?'ielts':'';}
 function tag(w){return `<span class="tag ${categoryClass(w.category)}">${esc(w.category)}</span>`;}
-function wordCard(w){return `<button class="word-card" data-word="${esc(w.id)}"><div class="card-top">${tag(w)}</div><h3 class="word-name">${esc(w.word)}</h3><span class="ipa">${esc(w.ipa||'Pronunciation to add')}</span><p class="meaning">${esc(w.meaning||'Your word is saved. Its learning details are not ready yet.')}</p><div class="card-bottom"><span class="pos">${esc(SpeakiLibraryProgress.posLabel(w.pos)||'To enrich')}</span><span>${w.status==='pending'?'Needs details':w.status==='usable'?'Can use':w.status==='learning'?'Learning':'New discovery'} ↗</span></div></button>`;}
+function displayWordIpa(word){
+ if(word.word?.trim().toLowerCase()==='nor')return '/nɔr/';
+ const ipa=word.ipa?.trim();
+ return ipa&&!/^[/\[\]]/.test(ipa)?'/'+ipa+'/':ipa;
+}
+function wordCard(w){return `<button class="word-card" data-word="${esc(w.id)}"><div class="card-top">${tag(w)}</div><h3 class="word-name">${esc(w.word)}</h3><span class="ipa">${esc(displayWordIpa(w)||'Pronunciation to add')}</span><p class="meaning">${esc(w.meaning||'Your word is saved. Its learning details are not ready yet.')}</p><div class="card-bottom"><span class="pos">${esc(SpeakiLibraryProgress.posLabel(w.pos)||'To enrich')}</span><span>${w.status==='pending'?'Needs details':w.status==='usable'?'Can use':w.status==='learning'?'Learning':'New discovery'} ↗</span></div></button>`;}
 function heading(eyebrow,title,description,action=''){return `<div class="page-heading"><div>${eyebrow?`<span class="eyebrow">${eyebrow}</span>`:''}<h1>${title}</h1>${description?`<p>${description}</p>`:''}</div>${action}</div>`;}
 function render(){
  if(!DaylightAccount.user)return;
@@ -127,7 +132,7 @@ const listeningPlayer=new DaylightListening.Player({
 });
 function listeningView(){return heading('','Listening','')+listeningPlayer.view();}
 
-function wordDetails(w){return `<div class="modal-heading">${tag(w)}<button class="icon-button" data-close aria-label="Close word details">×</button></div><h2 class="detail-word">${esc(w.word)}</h2><div class="detail-pronunciation"><span class="ipa">${esc(w.ipa||'IPA to add')} · ${esc(SpeakiLibraryProgress.posLabel(w.pos)||'Part of speech to add')}</span><button class="audio-button" data-say-word="${w.id}" aria-label="Hear ${esc(w.word)} pronounced" title="${contextWords.has(w.word.toLowerCase())?'Hear this word in its example sentence':'Play natural English audio'}">${speakerIcon} Play</button></div><p>${esc(w.meaning||'Your word is saved. Generate a card to discover its meaning and useful phrases.')}</p>${w.zh?`<details><summary>中文释义</summary><p>${esc(w.zh)}</p></details>`:''}<div class="detail-section" style="margin-top:20px"><h3>Usage</h3><span class="tag">${esc(w.register)}</span><p class="muted" style="margin-top:10px">${esc(w.usage||'Usage notes can be added as you learn.')}</p></div>${w.otherMeaning?`<div class="detail-section"><h3>Another everyday meaning</h3><p>${esc(w.otherMeaning)}</p></div>`:''}<div class="detail-section"><h3>Common phrases</h3><div class="phrase-list">${w.phrases.length?w.phrases.map(p=>`<span>${esc(p)}</span>`).join(''):'<p class="muted">Common phrases to add.</p>'}</div></div>${w.example?`<div class="detail-section"><h3>Example</h3><p class="example">“${esc(w.example)}”</p><button class="audio-button" data-say-example="${w.id}">${speakerIcon} Listen to the sentence</button></div>`:''}<div class="detail-section"><h3>Try it</h3><p>${esc(w.prompt||`Try using “${w.word}” in a sentence about your day.`)}</p></div>${w.source?`<p class="notice">Source: ${esc(w.source)}</p>`:''}${w.status==='pending'?`<div class="capture-note">This word is saved. Generate its learning details whenever you’re ready. <button class="button primary" data-generate="${w.id}">Generate card ↗</button></div>`:''}<div class="modal-actions word-detail-actions"><button class="subtle-link danger" data-delete="${w.id}">Delete word</button><button class="button secondary" data-edit="${w.id}">Edit card</button><button class="button primary" data-practise="${w.id}" ${w.status==='pending'?'disabled':''}>Practise word ↗</button></div>`;}
+function wordDetails(w){return `<div class="modal-heading">${tag(w)}<button class="icon-button" data-close aria-label="Close word details">×</button></div><h2 class="detail-word">${esc(w.word)}</h2><div class="detail-pronunciation"><span class="ipa">${esc(displayWordIpa(w)||'IPA to add')} · ${esc(SpeakiLibraryProgress.posLabel(w.pos)||'Part of speech to add')}</span><button class="audio-button" data-say-word="${w.id}" aria-label="Hear ${esc(w.word)} pronounced" title="${contextWords.has(w.word.toLowerCase())?'Hear this word in its example sentence':'Play natural English audio'}">${speakerIcon} Play</button></div><p>${esc(w.meaning||'Your word is saved. Generate a card to discover its meaning and useful phrases.')}</p>${w.zh?`<details><summary>中文释义</summary><p>${esc(w.zh)}</p></details>`:''}<div class="detail-section" style="margin-top:20px"><h3>Usage</h3><span class="tag">${esc(w.register)}</span><p class="muted" style="margin-top:10px">${esc(w.usage||'Usage notes can be added as you learn.')}</p></div>${w.otherMeaning?`<div class="detail-section"><h3>Another everyday meaning</h3><p>${esc(w.otherMeaning)}</p></div>`:''}<div class="detail-section"><h3>Common phrases</h3><div class="phrase-list">${w.phrases.length?w.phrases.map(p=>`<span>${esc(p)}</span>`).join(''):'<p class="muted">Common phrases to add.</p>'}</div></div>${w.example?`<div class="detail-section"><h3>Example</h3><p class="example">“${esc(w.example)}”</p><button class="audio-button" data-say-example="${w.id}">${speakerIcon} Listen to the sentence</button></div>`:''}<div class="detail-section"><h3>Try it</h3><p>${esc(w.prompt||`Try using “${w.word}” in a sentence about your day.`)}</p></div>${w.source?`<p class="notice">Source: ${esc(w.source)}</p>`:''}${w.status==='pending'?`<div class="capture-note">This word is saved. Generate its learning details whenever you’re ready. <button class="button primary" data-generate="${w.id}">Generate card ↗</button></div>`:''}<div class="modal-actions word-detail-actions"><button class="subtle-link danger" data-delete="${w.id}">Delete word</button><button class="button secondary" data-edit="${w.id}">Edit card</button><button class="button primary" data-practise="${w.id}" ${w.status==='pending'?'disabled':''}>Practise word ↗</button></div>`;}
 function openWord(id){const w=state.words.find(w=>w.id===id);if(!w)return;$('#detail-dialog').dataset.wordId=id;$('#detail-dialog').innerHTML=wordDetails(w);$('#detail-dialog').showModal();}
 function addWord(id=null){editingId=id;const form=$('#word-form');form.reset();form.hidden=false;$('#word-save-result').hidden=true;$('#word-save-result').innerHTML='';delete $('#word-save-result').dataset.wordId;$('#word-dialog-title').textContent=id?'Edit word':'Add a word';if(id){const w=state.words.find(w=>w.id===id);for(const name of ['word','ipa','pos','category','register','meaning','zh','example','source'])form.elements[name].value=w[name]||'';form.elements.phrases.value=w.phrases.join('; ');}$('#word-details-fields').open=Boolean(id);SpeakiControls.refresh(form);$('#word-dialog').showModal();}
 const generationJobs=new Map();
@@ -207,21 +212,22 @@ function audioNote(button,text,isError=false){
  if(!note){note=document.createElement('p');note.className='notice pronunciation-source';(container.querySelector('.detail-pronunciation')||button).insertAdjacentElement('afterend',note);}
  note.textContent=text;note.setAttribute('role',isError?'alert':'status');note.classList.toggle('audio-error',isError);
 }
-async function speechClip(text){
+async function speechClip(text,ipa=''){
+ const key=ipa?JSON.stringify([text,ipa]):text;
  const accountId=DaylightAccount.user?.id;
- if(speechClipCache.has(text))return speechClipCache.get(text);
- if(speechJobs.has(text))return speechJobs.get(text);
+ if(speechClipCache.has(key))return speechClipCache.get(key);
+ if(speechJobs.has(key))return speechJobs.get(key);
  const job=(async()=>{
-  const response=await fetch('/api/speech',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text}),signal:AbortSignal.timeout(55000)});
+  const response=await fetch('/api/speech',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ipa?{text,ipa}:{text}),signal:AbortSignal.timeout(55000)});
   if(!response.ok){let body;try{body=await response.json();}catch{}throw Error(body?.error||'The recording could not load. Please try again.');}
   if(!response.headers.get('content-type')?.startsWith('audio/wav'))throw Error('The recording format is not supported. Please try again.');
   const blob=await response.blob();blob.voice=response.headers.get('X-Daylight-Voice')||'English AI voice';if(DaylightAccount.user?.id!==accountId)throw new DOMException('Account changed','AbortError');if(blob.size<44)throw Error('The recording was incomplete. Please try again.');
   if(speechClipCache.size>=60)speechClipCache.delete(speechClipCache.keys().next().value);
-  speechClipCache.set(text,blob);return blob;
- })();speechJobs.set(text,job);try{return await job;}finally{if(speechJobs.get(text)===job)speechJobs.delete(text);}
+  speechClipCache.set(key,blob);return blob;
+ })();speechJobs.set(key,job);try{return await job;}finally{if(speechJobs.get(key)===job)speechJobs.delete(key);}
 }
-async function wordRecording(word,key){
- const response=await fetch('/api/pronunciation/audio?word='+encodeURIComponent(word),{signal:AbortSignal.timeout(14000)});
+async function wordRecording(word,key,ipa){
+ const response=await fetch('/api/pronunciation/audio?word='+encodeURIComponent(word)+(ipa?'&ipa='+encodeURIComponent(ipa):''),{signal:AbortSignal.timeout(14000)});
  if(!response.ok||!response.headers.get('content-type')?.startsWith('audio/'))return null;
  const blob=await response.blob();
  if(!blob.size)return null;
@@ -230,29 +236,25 @@ async function wordRecording(word,key){
  speechClipCache.set(key,blob);
  return blob;
 }
-async function say(text,rate=1,button=null,{inContext=false,dictionary=false}={}){
+async function say(text,rate=1,button=null,{inContext=false,dictionary=false,ipa=''}={}){
  if(!text?.trim())return;
  listeningPlayer.pause();
  stopAudio();const id=playbackId;
  button?.setAttribute('aria-busy','true');button?.classList.add('audio-loading');
  audioNote(button,'Preparing natural English audio…');
  try{
-  const key='dictionary:'+text.toLowerCase();
-  let blob=speechClipCache.get(dictionary?key:text);
-  if(!blob&&dictionary)blob=await wordRecording(text.toLowerCase(),key).catch(()=>null);
+  const key=JSON.stringify(['dictionary',text.toLowerCase(),ipa]);
+  const cachedAI=speechClipCache.get(ipa?JSON.stringify([text,ipa]):text);
+  let blob=dictionary?speechClipCache.get(key):cachedAI;
+  if(!blob&&dictionary&&!cachedAI)blob=await wordRecording(text.toLowerCase(),key,ipa).catch(()=>null);
   if(id!==playbackId)return;
-  if(!blob&&dictionary){
-   audioNote(button,'American recording unavailable. Listen in Cambridge Dictionary.',true);
-   const note=(button?.closest('dialog')||button?.closest('section')||button?.parentElement)?.querySelector('.pronunciation-source');
-   if(note){const link=document.createElement('a');link.href='https://dictionary.cambridge.org/us/search/english/direct/?q='+encodeURIComponent(text);link.target='_blank';link.rel='noopener noreferrer';link.textContent='Cambridge Dictionary ↗';note.append(' ',link);}
-   return;
-  }
-  blob??=await speechClip(text);if(id!==playbackId)return;
+  if(!blob&&dictionary)audioNote(button,'No US recording. Preparing AI pronunciation…');
+  blob??=cachedAI??await speechClip(text,ipa);if(id!==playbackId)return;
   const url=URL.createObjectURL(blob);currentAudioUrl=url;
   const audio=new Audio(url);currentAudio=audio;audio.playbackRate=rate;audio.preservesPitch=true;
   audio.onerror=()=>{if(id===playbackId)audioNote(button,'This recording could not play. Please try again.',true);};
   await audio.play();if(id!==playbackId){audio.pause();return;}
-  audioNote(button,blob.dictionary?'American dictionary recording':`AI-generated English voice · ${blob.voice||'English AI voice'}${inContext?' · This word is played in its example sentence.':''}`);
+  audioNote(button,blob.dictionary?'American dictionary recording':dictionary?'No US recording · AI pronunciation':`AI-generated English voice · ${blob.voice||'English AI voice'}${inContext?' · This word is played in its example sentence.':''}`);
  }catch(error){
   if(id!==playbackId)return;
   const message=error.name==='TimeoutError'?'The voice service took too long. Please try again.':error.name==='NotAllowedError'?'The audio is ready. Tap the speaker again to play.':error.message;
@@ -262,9 +264,11 @@ async function say(text,rate=1,button=null,{inContext=false,dictionary=false}={}
 function sayWord(word,button){
  const entry=typeof word==='string'?{word}:word;
  const spelling=entry.word.trim().replace(/’/g,"'");
- if((entry.inContext||contextWords.has(spelling.toLowerCase()))&&!entry.example){audioNote(button,'This word has more than one pronunciation. Add an example sentence first so you can hear the intended meaning.',true);return;}
- const inContext=(entry.inContext||contextWords.has(spelling.toLowerCase())||['determiner','preposition','conjunction','modal auxiliary','infinitive-to','be-verb','do-verb','have-verb'].includes(entry.pos))&&Boolean(entry.example);
- return say(inContext?entry.example:spelling,1,button,{inContext,dictionary:!inContext&&/^[a-z]+(?:[-'][a-z]+)*$/i.test(spelling)});
+ const ambiguous=contextWords.has(spelling.toLowerCase());
+ if(ambiguous&&!entry.ipa?.trim()){
+  audioNote(button,'This word has multiple pronunciations. Use the example audio to hear it in context.');return;
+ }
+ return say(spelling,1,button,{dictionary:/^[a-z]+(?:[-'][a-z]+)*$/i.test(spelling),ipa:ambiguous?entry.ipa.trim():''});
 }
 
 document.addEventListener('click',e=>{const b=e.target.closest('button,[data-word]');if(!b)return;

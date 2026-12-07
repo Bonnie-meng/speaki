@@ -158,6 +158,10 @@
  labels.set('American recording unavailable. Listen in Cambridge Dictionary.','暂未找到美式录音，可到剑桥词典试听。');
  labels.set('American dictionary recording','美式词典录音');
  labels.set('Cambridge Dictionary ↗','剑桥词典 ↗');
+ labels.set('No US recording available.','暂无美式录音。');
+ labels.set('Play AI voice','播放 AI 发音');
+ labels.set('No US recording. Preparing AI pronunciation…','暂无美式录音，正在准备 AI 发音…');
+ labels.set('No US recording · AI pronunciation','暂无美式录音 · AI 发音');
  let language='en';
  try { language=localStorage.getItem('speaki-ui-language')==='zh'?'zh':'en'; } catch {}
  const originals=new WeakMap();
